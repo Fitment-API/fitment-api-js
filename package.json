@@ -1,0 +1,63 @@
+{
+  "name": "fitment-api",
+  "version": "1.0.0",
+  "description": "Official JavaScript & TypeScript SDK for Fitment API — car tires, wheels, motorcycle tires, wipers, batteries, automotive lamps, and product images.",
+  "keywords": [
+    "fitment",
+    "fitment-api",
+    "automotive",
+    "tires",
+    "wheels",
+    "moto-tires",
+    "wipers",
+    "batteries",
+    "lamps",
+    "bulbs",
+    "sdk",
+    "typescript"
+  ],
+  "license": "MIT",
+  "author": "Fitment API <support@fitment-api.com>",
+  "homepage": "https://fitment-api.com/en?utm_source=npm&utm_medium=sdk_js&utm_campaign=fitment_sdk&utm_content=homepage",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bogdan281989/fitment-sdk-js.git"
+  },
+  "bugs": {
+    "url": "https://github.com/bogdan281989/fitment-sdk-js/issues"
+  },
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md",
+    "SECURITY.md"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
