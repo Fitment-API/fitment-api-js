@@ -18,7 +18,15 @@ export {
   BatteriesService,
   BatteryCategoryService,
 } from './services/batteries.js';
-export type { BatteriesSearchCriteria } from './services/batteries.js';
+export type {
+  BatteriesByBatteryCriteria,
+  BatteriesSearchCriteria,
+  BatteriesSpecFilters,
+  BatteryBrandsOptions,
+  BatteryModelsOptions,
+  BatteryModificationFilterOptions,
+  BatteryModificationsOptions,
+} from './services/batteries.js';
 export { CoverageService } from './services/coverage.js';
 export type { CoverageQueryOptions } from './services/coverage.js';
 export { DiscoveryService } from './services/discovery.js';
@@ -46,6 +54,14 @@ export type { WipersSearchCriteria } from './services/wipers.js';
 export type {
   ApiResponse,
   AuthMethod,
+  BatteryBrand,
+  BatteryInstallComplexity,
+  BatteryInstallComplexityLabel,
+  BatteryModel,
+  BatteryModification,
+  BatteryPolarity,
+  BatteryRole,
+  BatterySpec,
   BatteryTransportType,
   CoverageCategory,
   FetchLike,

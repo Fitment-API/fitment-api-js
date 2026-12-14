@@ -146,6 +146,9 @@ export class Config {
         if (!HEADER_NAME_PATTERN.test(name)) {
           throw new ConfigurationError(`Invalid HTTP header name "${name}".`);
         }
+        if (typeof value !== 'string') {
+          throw new ConfigurationError(`HTTP header "${name}" value must be a string.`);
+        }
         assertNoControlChars(value, `header "${name}"`);
         headers[name] = value;
       }

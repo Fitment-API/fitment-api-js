@@ -71,15 +71,15 @@ describe('Config & Security guarantees', () => {
     expect(serialized).toContain('[REDACTED]');
   });
 
-  it('rejects path traversal segments', async () => {
+  it('rejects path traversal segments', () => {
     const mockFetch = vi.fn();
     const client = new FitmentClient({ apiKey: 'fit_test', fetch: mockFetch });
-    await expect(client.tires.brand('..')).rejects.toThrow(ConfigurationError);
-    await expect(client.tires.brand('1/../../me')).rejects.toThrow(ConfigurationError);
+    expect(() => client.tires.brand('..')).toThrow(ConfigurationError);
+    expect(() => client.tires.brand('1/../../me')).toThrow(ConfigurationError);
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it('refuses cross-origin redirects to protect API credentials', async () => {
+  it('refuses cross-origin redirects without retrying to protect API credentials', async () => {
     const mockFetch: FetchLike = vi.fn(async () => {
       return new Response(null, {
         status: 302,
@@ -89,12 +89,61 @@ describe('Config & Security guarantees', () => {
 
     const client = new FitmentClient({
       apiKey: 'fit_live_secret',
-      retryAttempts: 0,
+      retryAttempts: 3,
+      retryDelayMs: 1,
       fetch: mockFetch,
     });
 
     await expect(client.me()).rejects.toThrow(NetworkError);
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects oversized responses without retrying', async () => {
+    const bigPayload = 'x'.repeat(2048);
+    const mockFetch: FetchLike = vi.fn(async () => {
+      return new Response(bigPayload, {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+
+    const client = new FitmentClient({
+      apiKey: 'fit_live_secret',
+      maxResponseBytes: 1024,
+      retryAttempts: 3,
+      retryDelayMs: 1,
+      fetch: mockFetch,
+    });
+
+    await expect(client.me()).rejects.toThrow(NetworkError);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('validates per-request headers, timeoutMs, path control chars, and prevents auth header spoofing', async () => {
+    const calls: Array<{ headers: Record<string, string> }> = [];
+    const mockFetch: FetchLike = vi.fn(async (_input, init) => {
+      calls.push({ headers: (init?.headers as Record<string, string>) ?? {} });
+      return jsonResponse({ ok: true });
+    });
+
+    const client = new FitmentClient({ apiKey: 'fit_real_key', retryAttempts: 0, fetch: mockFetch });
+
+    await expect(
+      client.me({ headers: { 'X-Custom': 'ok\r\nEvil: 1' } })
+    ).rejects.toThrow(ConfigurationError);
+    await expect(
+      client.me({ headers: { 'Bad Header': 'value' } })
+    ).rejects.toThrow(ConfigurationError);
+    await expect(client.me({ timeoutMs: 0 })).rejects.toThrow(ConfigurationError);
+    await expect(client.me({ timeoutMs: Number.NaN })).rejects.toThrow(ConfigurationError);
+    await expect(client.request('GET', '/v1/me\r\nX-Injected: 1')).rejects.toThrow(ConfigurationError);
+    expect(() => client.tires.brand(Number.NaN)).toThrow(ConfigurationError);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    // Lowercase per-request authorization header must not duplicate or override SDK auth header
+    await client.me({ headers: { authorization: 'Bearer spoofed' } });
+    expect(calls[0]?.headers['Authorization']).toBe('Bearer fit_real_key');
+    expect(calls[0]?.headers['authorization']).toBeUndefined();
   });
 
   it('never puts API key in query string and supports all 3 header auth methods', async () => {
@@ -197,7 +246,7 @@ describe('Reliability, Error Mapping & Retries', () => {
 
   it('throws TimeoutError when fetch exceeds timeoutMs', async () => {
     const mockFetch: FetchLike = vi.fn((_url, init) => {
-      return new Promise((_resolve, reject) => {
+      return new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => {
           reject(new DOMException('Aborted', 'AbortError'));
         });
@@ -225,9 +274,9 @@ describe('Reliability, Error Mapping & Retries', () => {
     });
 
     const client = FitmentClient.demo({ fetch: mockFetch });
-    const collected: Array<{ id: number }> = [];
+    const collected: Array<Record<string, unknown>> = [];
 
-    for await (const item of client.paginate<{ id: number }>((page) =>
+    for await (const item of client.paginate((page) =>
       client.tires.brands({ page, limit: 2 })
     )) {
       collected.push(item);
@@ -242,5 +291,33 @@ describe('Reliability, Error Mapping & Retries', () => {
       { id: 32 },
     ]);
     expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('auto-paginates across multiple pages using OpenAPI flat pagination fields', async () => {
+    const mockFetch: FetchLike = vi.fn(async (input) => {
+      const url = new URL(String(input));
+      const page = Number(url.searchParams.get('page') ?? '1');
+      return jsonResponse({
+        page,
+        limit: 2,
+        offset: (page - 1) * 2,
+        total_items: 4,
+        total_pages: 2,
+        count: 2,
+        items: [{ id: page * 10 + 1 }, { id: page * 10 + 2 }],
+      });
+    });
+
+    const client = FitmentClient.demo({ fetch: mockFetch });
+    const collected: Array<{ id: number }> = [];
+
+    for await (const item of client.paginate<{ id: number }>((page) =>
+      client.batteries.car.brands({ page, limit: 2 })
+    )) {
+      collected.push(item);
+    }
+
+    expect(collected).toEqual([{ id: 11 }, { id: 12 }, { id: 21 }, { id: 22 }]);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 });

@@ -24,7 +24,14 @@ export class ConfigurationError extends FitmentError {}
 /**
  * Thrown when a network/transport error occurs before receiving a valid HTTP response.
  */
-export class NetworkError extends FitmentError {}
+export class NetworkError extends FitmentError {
+  public readonly retryable: boolean;
+
+  constructor(message: string, options?: { cause?: unknown; retryable?: boolean }) {
+    super(message, options);
+    this.retryable = options?.retryable ?? true;
+  }
+}
 
 /**
  * Thrown when an HTTP request exceeds the configured timeout.

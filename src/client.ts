@@ -165,7 +165,7 @@ export class FitmentClient {
       }
 
       const meta = data.meta;
-      const totalPages = meta?.pages ?? data.pages;
+      const totalPages = meta?.pages ?? data.total_pages ?? data.pages;
       if (typeof totalPages === 'number' && currentPage >= totalPages) {
         break;
       }
@@ -173,7 +173,7 @@ export class FitmentClient {
         break;
       }
 
-      const total = meta?.total ?? data.total;
+      const total = meta?.total ?? data.total_items ?? data.total;
       const limit = meta?.limit ?? data.limit;
       if (typeof total === 'number' && typeof limit === 'number' && limit > 0) {
         if (currentPage * limit >= total) {

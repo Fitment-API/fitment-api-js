@@ -71,15 +71,41 @@ describe('All Fitment API Services', () => {
   it('calls BatteriesService scoped helpers and validates transport type', async () => {
     const { client, recorded } = createRecorder();
     await client.batteries.transportTypes();
-    await client.batteries.cars.brands({ q: 'Audi' });
-    await client.batteries.moto.search({ capacity: 12 });
+    await client.batteries.car.brands({ q: 'BMW', year: 2020 });
+    await client.batteries.car.brand(7);
+    await client.batteries.car.models(7, { model_group: '3 Series', year: 2020 });
+    await client.batteries.car.model(42);
+    await client.batteries.car.modifications(42, {
+      year: 2020,
+      fuel_type: 'Diesel',
+      body_type: 'Sedan',
+    });
+    await client.batteries.car.modification(501, { role: 'start_stop', technology: 'AGM' });
+    await client.batteries.moto.search({
+      capacity_ah: 12,
+      technology: 'AGM',
+      coding_required: true,
+    });
+    await client.batteries.car.searchByBattery({
+      case_size: 'H7/LN4',
+      technology: 'AGM',
+      polarity: 'right',
+      cca_min: 750,
+      coding_required: true,
+    });
     await client.batteries.truck.models(5);
     await client.batteries.boat.modification(99);
 
     expect(recorded.map((r) => r.url)).toEqual([
       'https://api.fitment-api.com/v1/batteries/transport-types',
-      'https://api.fitment-api.com/v1/batteries/cars/brands?q=Audi',
-      'https://api.fitment-api.com/v1/batteries/moto/search?capacity=12',
+      'https://api.fitment-api.com/v1/batteries/car/brands?q=BMW&year=2020',
+      'https://api.fitment-api.com/v1/batteries/car/brands/7',
+      'https://api.fitment-api.com/v1/batteries/car/brands/7/models?model_group=3%20Series&year=2020',
+      'https://api.fitment-api.com/v1/batteries/car/models/42',
+      'https://api.fitment-api.com/v1/batteries/car/models/42/modifications?year=2020&fuel_type=Diesel&body_type=Sedan',
+      'https://api.fitment-api.com/v1/batteries/car/modifications/501?role=start_stop&technology=AGM',
+      'https://api.fitment-api.com/v1/batteries/moto/search?capacity_ah=12&technology=AGM&coding_required=1',
+      'https://api.fitment-api.com/v1/batteries/car/by-battery?case_size=H7%2FLN4&technology=AGM&polarity=right&cca_min=750&coding_required=1',
       'https://api.fitment-api.com/v1/batteries/truck/brands/5/models',
       'https://api.fitment-api.com/v1/batteries/boat/modifications/99',
     ]);
@@ -87,6 +113,11 @@ describe('All Fitment API Services', () => {
     expect(() =>
       // @ts-expect-error testing invalid transport type at runtime
       client.batteries.brands('spaceship')
+    ).toThrow(ConfigurationError);
+
+    expect(() =>
+      // @ts-expect-error testing legacy plural transport type is rejected
+      client.batteries.brands('cars')
     ).toThrow(ConfigurationError);
   });
 
@@ -138,14 +169,14 @@ describe('All Fitment API Services', () => {
   it('calls Coverage, Stats, and Discovery endpoints', async () => {
     const { client, recorded } = createRecorder();
     await client.coverage.brands('tires');
-    await client.coverage.models('batteries', 7, { type: 'cars' });
+    await client.coverage.models('batteries', 7, { type: 'car' });
     await client.stats.all();
     await client.discovery.openapi();
     await client.me();
 
     expect(recorded.map((r) => r.url)).toEqual([
       'https://api.fitment-api.com/v1/coverage/tires/brands',
-      'https://api.fitment-api.com/v1/coverage/batteries/brands/7/models?type=cars',
+      'https://api.fitment-api.com/v1/coverage/batteries/brands/7/models?type=car',
       'https://api.fitment-api.com/v1/stats'.replace('/v1/stats', '/v1/_stats'),
       'https://api.fitment-api.com/openapi.json',
       'https://api.fitment-api.com/v1/me',

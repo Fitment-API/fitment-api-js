@@ -23,11 +23,20 @@ const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 const MAX_REDIRECTS = 3;
 const MAX_RETRY_AFTER_MS = 60_000;
 const CONTROL_CHAR_PATTERN = /[\r\n\0]/;
+const HEADER_NAME_PATTERN = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
+const MIN_TIMEOUT_MS = 100;
+const MAX_TIMEOUT_MS = 300_000;
 
 /**
  * Safely validates and URL-encodes a single path segment to prevent path traversal or injection.
  */
 export function encodePathSegment(value: string | number, paramName: string): string {
+  if (value === null || value === undefined) {
+    throw new ConfigurationError(`Invalid path parameter "${paramName}": value cannot be null or undefined.`);
+  }
+  if (typeof value === 'number' && !Number.isFinite(value)) {
+    throw new ConfigurationError(`Invalid path parameter "${paramName}": numeric value must be finite.`);
+  }
   const str = String(value).trim();
   if (str === '' || str === '.' || str === '..') {
     throw new ConfigurationError(`Invalid path parameter "${paramName}": value cannot be empty or traversal segment.`);
@@ -44,6 +53,9 @@ export function encodePathSegment(value: string | number, paramName: string): st
  * Builds an absolute request URL with RFC 3986 query encoding.
  */
 export function buildUrl(baseUrl: string, path: string, queryParams?: QueryParams): string {
+  if (typeof path !== 'string' || CONTROL_CHAR_PATTERN.test(path)) {
+    throw new ConfigurationError('Request path must be a string without CR, LF, or NUL control characters.');
+  }
   const cleanPath = '/' + path.replace(/^\/+/, '');
   let url = baseUrl + cleanPath;
 
@@ -150,8 +162,10 @@ function extractErrorMessage(
 async function readBoundedText(response: Response, maxBytes: number): Promise<string> {
   const contentLength = parseOptionalInt(response.headers.get('content-length') ?? undefined);
   if (contentLength !== null && contentLength > maxBytes) {
+    void response.body?.cancel().catch(() => {});
     throw new NetworkError(
-      `Response size (${contentLength} bytes) exceeds configured maxResponseBytes (${maxBytes} bytes).`
+      `Response size (${contentLength} bytes) exceeds configured maxResponseBytes (${maxBytes} bytes).`,
+      { retryable: false }
     );
   }
 
@@ -174,7 +188,8 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
         if (totalBytes > maxBytes) {
           await reader.cancel();
           throw new NetworkError(
-            `Response body exceeded configured maxResponseBytes (${maxBytes} bytes).`
+            `Response body exceeded configured maxResponseBytes (${maxBytes} bytes).`,
+            { retryable: false }
           );
         }
         chunks.push(value);
@@ -227,6 +242,65 @@ function computeBackoffMs(attempt: number, baseDelayMs: number, retryAfterSec: n
   return Math.min(exponential + jitter, MAX_RETRY_AFTER_MS);
 }
 
+function setHeaderCaseInsensitive(
+  headers: Record<string, string>,
+  name: string,
+  value: string
+): void {
+  const target = name.toLowerCase();
+  for (const existingKey of Object.keys(headers)) {
+    if (existingKey.toLowerCase() === target) {
+      delete headers[existingKey];
+    }
+  }
+  headers[name] = value;
+}
+
+function removeHeaderCaseInsensitive(headers: Record<string, string>, name: string): void {
+  const target = name.toLowerCase();
+  for (const existingKey of Object.keys(headers)) {
+    if (existingKey.toLowerCase() === target) {
+      delete headers[existingKey];
+    }
+  }
+}
+
+function validateRequestHeaders(rawHeaders: Record<string, string>): Record<string, string> {
+  const validated: Record<string, string> = {};
+  for (const [name, value] of Object.entries(rawHeaders)) {
+    if (!HEADER_NAME_PATTERN.test(name)) {
+      throw new ConfigurationError(`Invalid HTTP header name "${name}".`);
+    }
+    if (typeof value !== 'string') {
+      throw new ConfigurationError(`HTTP header "${name}" value must be a string.`);
+    }
+    if (CONTROL_CHAR_PATTERN.test(value)) {
+      throw new ConfigurationError(
+        `header "${name}" must not contain CR, LF, or NUL control characters.`
+      );
+    }
+    setHeaderCaseInsensitive(validated, name, value);
+  }
+  return validated;
+}
+
+function validateRequestTimeout(timeoutMs: number | undefined, fallbackMs: number): number {
+  if (timeoutMs === undefined) {
+    return fallbackMs;
+  }
+  if (
+    typeof timeoutMs !== 'number' ||
+    !Number.isFinite(timeoutMs) ||
+    timeoutMs < MIN_TIMEOUT_MS ||
+    timeoutMs > MAX_TIMEOUT_MS
+  ) {
+    throw new ConfigurationError(
+      `timeoutMs must be a finite number between ${MIN_TIMEOUT_MS} and ${MAX_TIMEOUT_MS}.`
+    );
+  }
+  return Math.floor(timeoutMs);
+}
+
 export class HttpTransport {
   private readonly config: Config;
   private readonly fetchFn: FetchLike;
@@ -250,30 +324,48 @@ export class HttpTransport {
     options?: RequestOptions
   ): Promise<ApiResponse<TData>> {
     const url = buildUrl(this.config.baseUrl, path, queryParams);
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(url);
+    } catch {
+      throw new ConfigurationError(`Invalid request URL constructed for path "${path}".`);
+    }
+    if (parsedUrl.origin !== this.config.origin) {
+      throw new ConfigurationError(
+        `Refused request targeting unexpected origin "${parsedUrl.origin}" (expected "${this.config.origin}").`
+      );
+    }
+
     const headers: Record<string, string> = {
       ...this.config.defaultHeaders,
-      ...(options?.headers ?? {}),
     };
+
+    if (options?.headers) {
+      const validatedOverrides = validateRequestHeaders(options.headers);
+      for (const [name, value] of Object.entries(validatedOverrides)) {
+        setHeaderCaseInsensitive(headers, name, value);
+      }
+    }
 
     // Apply authentication strictly via HTTP header (never query string)
     const apiKey = this.config.getApiKey();
     if (apiKey !== null) {
       if (this.config.authMethod === 'x-api-token') {
-        headers['X-Api-Token'] = apiKey;
+        setHeaderCaseInsensitive(headers, 'X-Api-Token', apiKey);
       } else if (this.config.authMethod === 'x-api-key') {
-        headers['X-Api-Key'] = apiKey;
+        setHeaderCaseInsensitive(headers, 'X-Api-Key', apiKey);
       } else {
-        headers['Authorization'] = `Bearer ${apiKey}`;
+        setHeaderCaseInsensitive(headers, 'Authorization', `Bearer ${apiKey}`);
       }
     }
 
     let serializedBody: string | undefined;
     if (body !== undefined && body !== null) {
       serializedBody = typeof body === 'string' ? body : JSON.stringify(body);
-      headers['Content-Type'] = 'application/json; charset=utf-8';
+      setHeaderCaseInsensitive(headers, 'Content-Type', 'application/json; charset=utf-8');
     }
 
-    const timeoutMs = options?.timeoutMs ?? this.config.timeoutMs;
+    const timeoutMs = validateRequestTimeout(options?.timeoutMs, this.config.timeoutMs);
     const maxAttempts = 1 + this.config.retryAttempts;
     let attempt = 0;
 
@@ -343,7 +435,7 @@ export class HttpTransport {
                 { cause: err }
               );
 
-        if (attempt < maxAttempts) {
+        if (networkError.retryable && attempt < maxAttempts) {
           const delayMs = computeBackoffMs(attempt, this.config.retryDelayMs, null);
           await sleep(delayMs, options?.signal);
           continue;
@@ -367,13 +459,14 @@ export class HttpTransport {
     let currentUrl = initialUrl;
     let currentMethod = method;
     let currentBody = body;
+    let currentHeaders = headers;
 
     for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount++) {
       const response = await this.fetchWithTimeout(
         currentUrl,
         {
           method: currentMethod,
-          headers,
+          headers: currentHeaders,
           body: currentBody,
           redirect: 'manual',
         },
@@ -390,21 +483,29 @@ export class HttpTransport {
         return response;
       }
 
+      void response.body?.cancel().catch(() => {});
+
       const targetUrl = new URL(location, currentUrl);
       if (targetUrl.origin !== this.config.origin) {
         throw new NetworkError(
-          `Refused cross-origin redirect from "${this.config.origin}" to "${targetUrl.origin}" to protect API credentials.`
+          `Refused cross-origin redirect from "${this.config.origin}" to "${targetUrl.origin}" to protect API credentials.`,
+          { retryable: false }
         );
       }
 
-      if (response.status === 303) {
+      if (
+        response.status === 303 ||
+        ((response.status === 301 || response.status === 302) && currentMethod === 'POST')
+      ) {
         currentMethod = 'GET';
         currentBody = undefined;
+        currentHeaders = { ...currentHeaders };
+        removeHeaderCaseInsensitive(currentHeaders, 'Content-Type');
       }
       currentUrl = targetUrl.toString();
     }
 
-    throw new NetworkError(`Exceeded maximum redirects (${MAX_REDIRECTS}).`);
+    throw new NetworkError(`Exceeded maximum redirects (${MAX_REDIRECTS}).`, { retryable: false });
   }
 
   private async fetchWithTimeout(

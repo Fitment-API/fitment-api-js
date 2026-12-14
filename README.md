@@ -20,7 +20,7 @@ Official, zero-dependency JavaScript & TypeScript client library for **[Fitment 
 | **Tires & Wheels** | `client.tires` | Car tire/wheel fitment, PCD/DIA/ET specs, reverse lookup by tire or wheel size |
 | **Motorcycle Tires** | `client.motoTires` | Front & rear moto tire sizes (metric, inch, alpha, flotation) & reverse lookup |
 | **Windshield Wipers** | `client.wipers` | Driver, passenger & rear blade lengths (mm) and mount type reference photos |
-| **Batteries** | `client.batteries` | Scoped helpers (`cars`, `moto`, `truck`, `boat`), Ah capacity, polarity & dimensions |
+| **Batteries** | `client.batteries` | Scoped helpers (`car`, `moto`, `truck`, `boat`), AGM/EFB specs, Ah/CCA/case size/BMS coding & reverse lookup |
 | **Automotive Lamps** | `client.lamps` | Vehicle kinds, lamp positions, technologies (Halogen/LED/Xenon), ECE codes & reverse lookup |
 | **Product Images** | `client.images` | Tire & wheel studio photos, search, catalog browsing & batch resolution (`POST /v1/images/batch`) |
 | **Public Coverage** | `client.coverage` | Unauthenticated brand/model/modification coverage browsing |
@@ -130,14 +130,23 @@ const mounts = await client.wipers.mounts();
 const wiperSearch = await client.wipers.search({ brand: 'Toyota', mount_type: 'Hook' });
 ```
 
-### Batteries (`cars`, `moto`, `truck`, `boat`)
+### Batteries (`car`, `moto`, `truck`, `boat`)
 
 ```ts
 const types = await client.batteries.transportTypes();
-const carBrands = await client.batteries.cars.brands({ q: 'Audi' });
-const motoBatteries = await client.batteries.moto.search({ capacity: 12 });
-const truckModels = await client.batteries.truck.models(brandId);
-const boatCard = await client.batteries.boat.modification(modificationId);
+const carBrands = await client.batteries.car.brands({ q: 'BMW', year: 2020 });
+const carModels = await client.batteries.car.models(brandId, { model_group: '3 Series' });
+const carCard = await client.batteries.car.modification(modificationId, {
+  role: 'start_stop',
+  technology: 'AGM',
+});
+const motoBatteries = await client.batteries.moto.search({ capacity_ah: 12, technology: 'AGM' });
+const vehiclesByBattery = await client.batteries.car.searchByBattery({
+  case_size: 'H7/LN4',
+  technology: 'AGM',
+  polarity: 'right',
+  cca_min: 750,
+});
 ```
 
 ### Automotive Lamps
