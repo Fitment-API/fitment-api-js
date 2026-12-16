@@ -140,44 +140,18 @@ describe('All Fitment API Services', () => {
     ]);
   });
 
-  it('calls ImagesService endpoints and validates batch size', async () => {
+  it('calls Stats and Discovery endpoints', async () => {
     const { client, recorded } = createRecorder();
-    await client.images.search('Michelin', 'Pilot Sport 5', 'tire');
-    await client.images.batch([
-      { brand: 'Michelin', model: 'Pilot Sport 5', type: 'tire' },
-      { brand: 'BBS', model: 'CH-R', type: 'disk' },
-    ]);
-
-    expect(recorded[0]?.url).toBe(
-      'https://api.fitment-api.com/v1/images/search?brand=Michelin&model=Pilot%20Sport%205&type=tire'
-    );
-    expect(recorded[1]?.method).toBe('POST');
-    expect(recorded[1]?.url).toBe('https://api.fitment-api.com/v1/images/batch');
-    expect(JSON.parse(recorded[1]?.body ?? '{}')).toEqual({
-      items: [
-        { brand: 'Michelin', model: 'Pilot Sport 5', type: 'tire' },
-        { brand: 'BBS', model: 'CH-R', type: 'disk' },
-      ],
-    });
-
-    expect(() => client.images.batch([])).toThrow(ConfigurationError);
-    expect(() =>
-      client.images.batch(Array.from({ length: 51 }, () => ({ brand: 'A', model: 'B' })))
-    ).toThrow(ConfigurationError);
-  });
-
-  it('calls Coverage, Stats, and Discovery endpoints', async () => {
-    const { client, recorded } = createRecorder();
-    await client.coverage.brands('tires');
-    await client.coverage.models('batteries', 7, { type: 'car' });
     await client.stats.all();
+    await client.discovery.root();
+    await client.discovery.v1();
     await client.discovery.openapi();
     await client.me();
 
     expect(recorded.map((r) => r.url)).toEqual([
-      'https://api.fitment-api.com/v1/coverage/tires/brands',
-      'https://api.fitment-api.com/v1/coverage/batteries/brands/7/models?type=car',
-      'https://api.fitment-api.com/v1/stats'.replace('/v1/stats', '/v1/_stats'),
+      'https://api.fitment-api.com/v1/_stats',
+      'https://api.fitment-api.com/',
+      'https://api.fitment-api.com/v1',
       'https://api.fitment-api.com/openapi.json',
       'https://api.fitment-api.com/v1/me',
     ]);

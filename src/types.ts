@@ -89,18 +89,7 @@ export interface BatteryModification {
   batteries: BatterySpec[];
 }
 
-export type ImageType = 'tire' | 'disk';
-
 export type VehicleKindId = 1 | 2 | 3 | 'car' | 'truck' | 'moto' | number | string;
-
-export type CoverageCategory =
-  | 'tires'
-  | 'wheels'
-  | 'moto-tires'
-  | 'wipers'
-  | 'batteries'
-  | 'lamps'
-  | string;
 
 export type QueryValue = string | number | boolean | null | undefined;
 export type QueryParams = Record<string, QueryValue>;
@@ -187,12 +176,6 @@ export interface PaginatedData<TItem = Record<string, unknown>> {
 export interface PaginateOptions {
   startPage?: number;
   maxPages?: number;
-}
-
-export interface ImageBatchItem {
-  brand: string;
-  model: string;
-  type?: ImageType | null;
 }
 
 export interface ListOptions {

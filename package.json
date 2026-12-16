@@ -1,7 +1,7 @@
 {
   "name": "fitment-api",
   "version": "1.0.0",
-  "description": "Official JavaScript & TypeScript SDK for Fitment API — car tires, wheels, motorcycle tires, wipers, batteries, automotive lamps, and product images.",
+  "description": "Official JavaScript & TypeScript SDK for Fitment API — car tires, wheels, motorcycle tires, wipers, batteries, and automotive lamps.",
   "keywords": [
     "fitment",
     "fitment-api",

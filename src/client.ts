@@ -2,9 +2,7 @@ import { Config } from './config.js';
 import { ConfigurationError } from './errors.js';
 import { HttpTransport } from './http.js';
 import { BatteriesService } from './services/batteries.js';
-import { CoverageService } from './services/coverage.js';
 import { DiscoveryService } from './services/discovery.js';
-import { ImagesService } from './services/images.js';
 import { LampsService } from './services/lamps.js';
 import { MotoTiresService } from './services/motoTires.js';
 import { StatsService } from './services/stats.js';
@@ -35,8 +33,6 @@ export class FitmentClient {
   private _wipers?: WipersService;
   private _batteries?: BatteriesService;
   private _lamps?: LampsService;
-  private _images?: ImagesService;
-  private _coverage?: CoverageService;
   private _stats?: StatsService;
   private _discovery?: DiscoveryService;
 
@@ -83,14 +79,6 @@ export class FitmentClient {
 
   public get lamps(): LampsService {
     return (this._lamps ??= new LampsService(this));
-  }
-
-  public get images(): ImagesService {
-    return (this._images ??= new ImagesService(this));
-  }
-
-  public get coverage(): CoverageService {
-    return (this._coverage ??= new CoverageService(this));
   }
 
   public get stats(): StatsService {

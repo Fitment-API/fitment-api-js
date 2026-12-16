@@ -22,8 +22,6 @@ Official, zero-dependency JavaScript & TypeScript client library for **[Fitment 
 | **Windshield Wipers** | `client.wipers` | Driver, passenger & rear blade lengths (mm) and mount type reference photos |
 | **Batteries** | `client.batteries` | Scoped helpers (`car`, `moto`, `truck`, `boat`), AGM/EFB specs, Ah/CCA/case size/BMS coding & reverse lookup |
 | **Automotive Lamps** | `client.lamps` | Vehicle kinds, lamp positions, technologies (Halogen/LED/Xenon), ECE codes & reverse lookup |
-| **Product Images** | `client.images` | Tire & wheel studio photos, search, catalog browsing & batch resolution (`POST /v1/images/batch`) |
-| **Public Coverage** | `client.coverage` | Unauthenticated brand/model/modification coverage browsing |
 | **Account & Stats** | `client.me()`, `client.stats` | Live API key quota/permissions (`/v1/me`) and global catalog counts (`/v1/_stats`) |
 | **Discovery** | `client.discovery` | API metadata and OpenAPI 3.0.3 schema (`/openapi.json`) |
 
@@ -157,18 +155,6 @@ const positions = await client.lamps.positions({ q: 'Headlight' });
 const technologies = await client.lamps.technologies();
 const carLamps = await client.lamps.lamps(modificationId, { ece_code: 'H7' });
 const vehiclesByLamp = await client.lamps.searchByLamp({ ece_code: 'H7', year: 2021 });
-```
-
-### Product Images & Batch Lookup
-
-```ts
-const single = await client.images.search('Michelin', 'Pilot Sport 5', 'tire');
-
-// Up to 50 items in a single POST /v1/images/batch request
-const batch = await client.images.batch([
-  { brand: 'Michelin', model: 'Pilot Sport 5', type: 'tire' },
-  { brand: 'BBS', model: 'CH-R', type: 'disk' },
-]);
 ```
 
 ### Auto-Pagination

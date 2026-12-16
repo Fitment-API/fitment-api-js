@@ -27,11 +27,7 @@ export type {
   BatteryModificationFilterOptions,
   BatteryModificationsOptions,
 } from './services/batteries.js';
-export { CoverageService } from './services/coverage.js';
-export type { CoverageQueryOptions } from './services/coverage.js';
 export { DiscoveryService } from './services/discovery.js';
-export { ImagesService, MAX_BATCH_ITEMS } from './services/images.js';
-export type { ImagesProductsCriteria } from './services/images.js';
 export { LampsService } from './services/lamps.js';
 export type {
   LampsByLampCriteria,
@@ -63,11 +59,8 @@ export type {
   BatteryRole,
   BatterySpec,
   BatteryTransportType,
-  CoverageCategory,
   FetchLike,
   FitmentClientOptions,
-  ImageBatchItem,
-  ImageType,
   ListOptions,
   PaginatedData,
   PaginateOptions,
